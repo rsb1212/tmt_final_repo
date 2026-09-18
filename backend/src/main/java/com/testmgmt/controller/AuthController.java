@@ -50,7 +50,6 @@ public class AuthController {
             @RequestBody Map<String, String> body) {
                 log.info("KEYCLOAK LOGIN API CALLED");
         String token = body.get("token");
-
         return ResponseEntity.ok(
                 ApiResponse.success(
                         keycloakAuthService.keycloakLogin(token)));
