@@ -1,20 +1,30 @@
 package com.testmgmt.controller;
 
+import java.util.Map;
+import java.util.UUID;
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+
+import com.testmgmt.dto.response.ResponseDTOs.ApiResponse;
 import com.testmgmt.entity.RepositoryModule;
 import com.testmgmt.entity.RepositoryNode;
 import com.testmgmt.entity.RepositoryNodeDocument;
 import com.testmgmt.entity.User;
 import com.testmgmt.service.RepositoryModuleService;
-import com.testmgmt.dto.response.ResponseDTOs.ApiResponse;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.*;
-import org.springframework.web.multipart.MultipartFile;
-
-import java.util.Map;
-import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/repository-modules")
@@ -130,8 +140,13 @@ public class RepositoryModuleController {
     // ==================== DOCUMENT ENDPOINTS ====================
 
     @GetMapping("/nodes/{nodeId}/documents")
-    public ResponseEntity<ApiResponse<?>> getDocuments(@PathVariable UUID nodeId) {
-        return ResponseEntity.ok(ApiResponse.success(repositoryModuleService.getDocuments(nodeId)));
+    public ResponseEntity<ApiResponse<?>> getDocuments(@PathVariable String nodeId) {
+        UUID uuid = parseUuidOrNull(nodeId);
+        if (uuid == null) {
+            // Not a persisted node (e.g. default template slug) — return empty list gracefully
+            return ResponseEntity.ok(ApiResponse.success(java.util.Collections.emptyList()));
+        }
+        return ResponseEntity.ok(ApiResponse.success(repositoryModuleService.getDocuments(uuid)));
     }
 
     @PostMapping("/nodes/{nodeId}/documents")
@@ -167,10 +182,15 @@ public class RepositoryModuleController {
 
     @GetMapping("/nodes/{nodeId}/page")
     public ResponseEntity<ApiResponse<Map<String, Object>>> getPage(
-            @PathVariable UUID nodeId,
+            @PathVariable String nodeId,
             org.springframework.security.core.Authentication auth) {
         String username = auth != null ? auth.getName() : "Anonymous";
-        return ResponseEntity.ok(ApiResponse.success(repositoryModuleService.getPage(nodeId, username)));
+        UUID uuid = parseUuidOrNull(nodeId);
+        if (uuid == null) {
+            // Not a persisted node (e.g. default template slug) — return a clean template page
+            return ResponseEntity.ok(ApiResponse.success(buildTemplatePage(nodeId, username)));
+        }
+        return ResponseEntity.ok(ApiResponse.success(repositoryModuleService.getPage(uuid, username)));
     }
 
     @PutMapping("/nodes/{nodeId}/page")
@@ -197,8 +217,13 @@ public class RepositoryModuleController {
     }
 
     @GetMapping("/nodes/{nodeId}/comments")
-    public ResponseEntity<ApiResponse<?>> getComments(@PathVariable UUID nodeId) {
-        return ResponseEntity.ok(ApiResponse.success(repositoryModuleService.getPageComments(nodeId)));
+    public ResponseEntity<ApiResponse<?>> getComments(@PathVariable String nodeId) {
+        UUID uuid = parseUuidOrNull(nodeId);
+        if (uuid == null) {
+            // Not a persisted node (e.g. default template slug) — return empty list gracefully
+            return ResponseEntity.ok(ApiResponse.success(java.util.Collections.emptyList()));
+        }
+        return ResponseEntity.ok(ApiResponse.success(repositoryModuleService.getPageComments(uuid)));
     }
 
     @PostMapping("/nodes/{nodeId}/comments")
@@ -235,5 +260,72 @@ public class RepositoryModuleController {
     public ResponseEntity<ApiResponse<String>> seedModules() {
         repositoryModuleService.seedDefaultModules();
         return ResponseEntity.ok(ApiResponse.success("Modules seeded successfully"));
+    }
+
+    // ==================== HELPERS ====================
+
+    /**
+     * Safely parse a node identifier as a UUID. Returns null when the identifier
+     * is not a valid UUID (e.g. a front-end default template slug such as
+     * "agilic-term-plans"), allowing callers to respond gracefully instead of
+     * throwing and returning HTTP 500.
+     */
+    private UUID parseUuidOrNull(String value) {
+        if (value == null) {
+            return null;
+        }
+        try {
+            return UUID.fromString(value);
+        } catch (IllegalArgumentException ex) {
+            return null;
+        }
+    }
+
+    /**
+     * Build a clean, in-memory template page for node identifiers that are not
+     * backed by a persisted node (default template slugs). The page is not saved.
+     */
+    private Map<String, Object> buildTemplatePage(String nodeId, String username) {
+        String title = toTitle(nodeId);
+        Map<String, Object> page = new java.util.HashMap<>();
+        page.put("nodeId", nodeId);
+        page.put("title", title);
+        page.put("description", "Documentation for " + title);
+        page.put("tags", java.util.List.of("Documentation", "Overview"));
+        page.put("version", 1);
+        page.put("lastModifiedBy", username != null ? username : "System");
+        page.put("lastModifiedAt", java.time.Instant.now().toString());
+        page.put("isStarred", false);
+        page.put("content", "# " + title + "\n\n"
+                + "> ℹ️ **About this Page**  \n"
+                + "> This page is part of the knowledge base in Test Genii.\n\n"
+                + "## 📋 Overview\n"
+                + "Add detailed documentation, technical specs, test scenarios, and guidelines here.\n\n"
+                + "## 🚀 Objectives & Scope\n"
+                + "- [ ] Define core functionalities\n"
+                + "- [ ] Review requirement coverage\n"
+                + "- [ ] Execute smoke and regression test suites\n");
+        return page;
+    }
+
+    private String toTitle(String slug) {
+        if (slug == null || slug.isBlank()) {
+            return "Untitled";
+        }
+        String[] parts = slug.replace('_', '-').split("-");
+        StringBuilder sb = new StringBuilder();
+        for (String part : parts) {
+            if (part.isBlank()) {
+                continue;
+            }
+            if (sb.length() > 0) {
+                sb.append(' ');
+            }
+            sb.append(Character.toUpperCase(part.charAt(0)));
+            if (part.length() > 1) {
+                sb.append(part.substring(1));
+            }
+        }
+        return sb.length() > 0 ? sb.toString() : slug;
     }
 }

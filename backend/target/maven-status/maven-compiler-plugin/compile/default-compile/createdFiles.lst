@@ -190,6 +190,7 @@ com\testmgmt\entity\User.class
 com\testmgmt\entity\StepExecution$StepExecutionBuilder.class
 com\testmgmt\dto\response\ResponseDTOs$TenantResponse.class
 com\testmgmt\controller\NotificationController$BroadcastRequest.class
+com\testmgmt\service\KeycloakAuthService.class
 com\testmgmt\service\CallNumberService.class
 com\testmgmt\service\UserManagementService.class
 com\testmgmt\dto\request\WorkflowDTOs$RequestChangesRequest.class

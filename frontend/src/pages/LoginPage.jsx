@@ -7,7 +7,7 @@ import './LoginPage.css'
 import BatLogo from '../data/bajaj.png';
 
 export default function LoginPage() {
-  const { login }              = useAuth();
+  const { login, loginWithKeycloak } = useAuth();
   const { isDark, toggle }     = useTheme();
   const navigate               = useNavigate();
   const [form,    setForm]     = useState({ email: '', password: '' });
@@ -31,11 +31,20 @@ export default function LoginPage() {
 
   const handleSubmit = (e) => { e.preventDefault(); doLogin(form.email, form.password); };
 
-  const handleIdemLogin = () => {
-    setIdemLoading(true);
+  const handleIdemLogin = async () => {
     setError('');
-    // Redirect to IDEM SSO endpoint
-    window.location.href = '/api/v1/auth/idem/login';
+    if (typeof loginWithKeycloak !== 'function') {
+      setError('IDEM SSO is not configured. Please contact your administrator.');
+      return;
+    }
+    setIdemLoading(true);
+    try {
+      // Redirects to the IDEM/Keycloak (RHSSO) hosted login page.
+      await loginWithKeycloak();
+    } catch (err) {
+      setIdemLoading(false);
+      setError(err?.message || 'Unable to reach IDEM SSO. Please try again later.');
+    }
   };
 
   return (

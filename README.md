@@ -44,15 +44,13 @@ test-management-tool/
 │       ├── components/Layout.*     # Sidebar layout + global CSS
 │       └── pages/                  # Dashboard, TestCases, Workflow, etc.
 └── docker-compose.yml              # Postgres + App + Frontend
-```
 
----
 
 ## Quick Start
 
 ### Option 1 — Docker (recommended)
 
-```bash
+bash
 # Clone the project
 git clone <repo-url>
 cd test-management-tool
@@ -63,7 +61,6 @@ docker-compose up --build
 # Access the app
 open http://localhost:3000          # React frontend
 open http://localhost:8080/swagger-ui.html  # API docs
-```
 
 ### Option 2 — Local development
 
@@ -223,5 +220,3 @@ Tests use H2 in-memory database (profile `test`). Integration tests cover:
 | `JIRA_BASE_URL` | `https://your-domain.atlassian.net` | Jira integration URL |
 | `JIRA_API_TOKEN` | — | Jira API token |
 
-
-<!-- /visualizearing -->

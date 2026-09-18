@@ -39,6 +39,7 @@ api.interceptors.response.use(
 // ── Auth ──────────────────────────────────────────────────────────────────────
 export const authApi = {
   login:          (data) => api.post(`/auth/login`, data),
+  keycloakLogin:  (token) => api.post(`/auth/keycloak-login`, { token }),
   register:       (data) => api.post(`/auth/register`, data),
   changePassword: (data) => api.post(`/auth/change-password`, data),
 };
