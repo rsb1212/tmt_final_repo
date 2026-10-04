@@ -158,17 +158,17 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ 
-      user, 
-      tenant, 
-      tenants, 
-      login, 
+    <AuthContext.Provider value={{
+      user,
+      tenant,
+      tenants,
+      login,
       loginWithKeycloak,
       keycloakEnabled: KEYCLOAK_ENABLED,
-      logout, 
-      switchTenant, 
+      logout,
+      switchTenant,
       loadTenants,
-      loading 
+      loading
     }}>
       {children}
     </AuthContext.Provider>

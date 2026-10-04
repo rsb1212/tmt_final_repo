@@ -48,6 +48,7 @@ public class RepositoryModuleService {
     public RepositoryModule createModule(String name, String description, String icon, String color) {
         RepositoryModule module = RepositoryModule.builder()
                 .name(name)
+                .displayName(name != null ? name : "Module")
                 .description(description)
                 .icon(icon)
                 .color(color)
@@ -61,6 +62,9 @@ public class RepositoryModuleService {
         RepositoryModule module = moduleRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Module not found"));
         module.setName(name);
+        if (name != null) {
+            module.setDisplayName(name);
+        }
         module.setDescription(description);
         module.setIcon(icon);
         module.setColor(color);

@@ -7,7 +7,7 @@ import './LoginPage.css'
 import BatLogo from '../data/bajaj.png';
 
 export default function LoginPage() {
-  const { login, loginWithKeycloak } = useAuth();
+  const { login, loginWithKeycloak, keycloakEnabled } = useAuth();
   const { isDark, toggle }     = useTheme();
   const navigate               = useNavigate();
   const [form,    setForm]     = useState({ email: '', password: '' });
@@ -87,7 +87,7 @@ export default function LoginPage() {
               type="email"
               autoFocus
               autoComplete="email"
-              placeholder="rahul@bajajlife.com"
+              placeholder="admin@test.com"
               value={form.email}
               onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
               required
@@ -123,19 +123,24 @@ export default function LoginPage() {
           </button>
         </form>
 
-        {/* IDEM SSO Divider */}
-        <div className="idem-divider">
-          <span>OR</span>
-        </div>
+        {/* IDEM SSO — only shown when keycloak is enabled */}
+        {keycloakEnabled && (
+          <>
+            {/* IDEM SSO Divider */}
+            <div className="idem-divider">
+              <span>OR</span>
+            </div>
 
-        {/* IDEM Authentication Button */}
-        <button 
-          className="idem-btn" 
-          onClick={handleIdemLogin}
-          disabled={loading || idemLoading}
-        >
-          {idemLoading ? 'Redirecting…' : <><KeyRound size={15} /> Sign in with IDEM</>}
-        </button>
+            {/* IDEM Authentication Button */}
+            <button 
+              className="idem-btn" 
+              onClick={handleIdemLogin}
+              disabled={loading || idemLoading}
+            >
+              {idemLoading ? 'Redirecting…' : <><KeyRound size={15} /> Sign in with IDEM</>}
+            </button>
+          </>
+        )}
 
         <div className="login-footer">
           {/* Spring Boot 3.2 · React 18 · PostgreSQL 15 */}
@@ -145,3 +150,4 @@ export default function LoginPage() {
     </div>
   );
 }
+
