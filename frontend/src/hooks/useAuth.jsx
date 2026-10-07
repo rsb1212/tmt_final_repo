@@ -1,6 +1,10 @@
 import { createContext, useContext, useState, useEffect } from 'react';
+<<<<<<< HEAD
 import { authApi, tenantApi } from '../api';
 import keycloak, { KEYCLOAK_ENABLED, KEYCLOAK_REDIRECT_URI } from '../lib/keycloak';
+=======
+import { authApi, tenantApi, userApi } from '../api';
+>>>>>>> 65b37f6 (super admin chenges)
 
 const AuthContext = createContext(null);
 
@@ -80,6 +84,28 @@ export function AuthProvider({ children }) {
       try { setTenant(JSON.parse(storedTenant)); } catch (err) { console.error(err); }
     }
     setLoading(false);
+
+    // Refresh the signed-in user from the server so cached fields that may be
+    // stale (e.g. role, isSuperAdmin after a DB promotion) are always current.
+    // Without this, a user promoted to Super Admin after their last login would
+    // keep the old localStorage copy (isSuperAdmin=false) and never see the
+    // Tenants page until they manually logged out and back in.
+    if (localStorage.getItem('token')) {
+      userApi.me()
+        .then(({ data }) => {
+          const fresh = data?.data;
+          if (fresh) {
+            localStorage.setItem('user', JSON.stringify(fresh));
+            setUser(fresh);
+          }
+        })
+        .catch((err) => {
+          // 401 is handled by the axios interceptor; log anything else.
+          if (err?.response?.status !== 401) {
+            console.error('Failed to refresh current user:', err);
+          }
+        });
+    }
   }, []);
 
   // Load available tenants for admin users
@@ -120,9 +146,89 @@ export function AuthProvider({ children }) {
 
     const { data } = await authApi.login({ email: safeEmail, password: safePassword });
     const { token, user: userData, tenant: tenantData } = data.data;
+<<<<<<< HEAD
 
     localStorage.setItem('token', token);
     applySession(userData, tenantData);
+=======
+    
+    localStorage.setItem('token', token);
+    localStorage.setItem('user', JSON.stringify(userData));
+    
+    // Store tenant info if provided
+    if (tenantData) {
+      localStorage.setItem('tenant', JSON.stringify(tenantData));
+      localStorage.setItem('tenantId', tenantData.id);
+      setTenant(tenantData);
+    } else if (userData.tenantId) {
+      // If only tenantId is in user data
+      localStorage.setItem('tenantId', userData.tenantId);
+    }
+    
+    setUser(userData);
+    
+    // Load tenants list for Super Admin only (tenant APIs are Super Admin only)
+    // OLD: if (userData.role === 'ADMIN') {
+    if (userData.isSuperAdmin === true) {
+      loadTenants();
+    }
+    
+    return userData;
+  };
+
+  /**
+   * Complete an IDEM / RH-SSO login. Called on the /login page when the backend
+   * redirects back with ?sso=success&token=...&user=<base64-json>.
+   */
+  const ssoLogin = (token, userData) => {
+    localStorage.setItem('token', token);
+    localStorage.setItem('user', JSON.stringify(userData));
+    if (userData.tenantId) {
+      localStorage.setItem('tenantId', userData.tenantId);
+    }
+    setUser(userData);
+    // OLD: if (userData.role === 'ADMIN') {
+    if (userData.isSuperAdmin === true) {
+      loadTenants();
+    }
+    return userData;
+  };
+
+  /**
+   * IDEM credential login — validates the User ID (domain email) + password
+   * against the database via POST /auth/idem/authenticate and persists the
+   * role-aware session. Returns the authenticated user (with `role`) so the
+   * caller can route accordingly.
+   */
+  const idemLogin = async (userId, password) => {
+    const safeUserId = typeof userId === 'object'
+      ? (userId?.email ?? '')
+      : String(userId ?? '');
+    const safePassword = typeof password === 'object'
+      ? (password?.password ?? '')
+      : String(password ?? '');
+
+    const { data } = await authApi.idemLogin({ email: safeUserId, password: safePassword });
+    const { token, user: userData, tenant: tenantData } = data.data;
+
+    localStorage.setItem('token', token);
+    localStorage.setItem('user', JSON.stringify(userData));
+
+    if (tenantData) {
+      localStorage.setItem('tenant', JSON.stringify(tenantData));
+      localStorage.setItem('tenantId', tenantData.id);
+      setTenant(tenantData);
+    } else if (userData.tenantId) {
+      localStorage.setItem('tenantId', userData.tenantId);
+    }
+
+    setUser(userData);
+
+    // OLD: if (userData.role === 'ADMIN') {
+    if (userData.isSuperAdmin === true) {
+      loadTenants();
+    }
+>>>>>>> 65b37f6 (super admin chenges)
 
     return userData;
   };
@@ -149,6 +255,13 @@ export function AuthProvider({ children }) {
     localStorage.removeItem('user');
     localStorage.removeItem('tenant');
     localStorage.removeItem('tenantId');
+    // Mark this tab as intentionally logged out so LoginPage does NOT
+    // silently bounce the user back through IDEM (the Keycloak SSO session
+    // cookie on the IdP is still alive and would re-authenticate instantly).
+    try {
+      sessionStorage.setItem('tmt.loggedOut', '1');
+      sessionStorage.removeItem('tmt.idem.redirecting');
+    } catch (_) { /* ignore */ }
     setUser(null);
     setTenant(null);
     setTenants([]);
