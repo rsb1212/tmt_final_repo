@@ -146,12 +146,8 @@ export function AuthProvider({ children }) {
 
     const { data } = await authApi.login({ email: safeEmail, password: safePassword });
     const { token, user: userData, tenant: tenantData } = data.data;
-<<<<<<< HEAD
-
     localStorage.setItem('token', token);
     applySession(userData, tenantData);
-=======
-    
     localStorage.setItem('token', token);
     localStorage.setItem('user', JSON.stringify(userData));
     
@@ -228,7 +224,6 @@ export function AuthProvider({ children }) {
     if (userData.isSuperAdmin === true) {
       loadTenants();
     }
->>>>>>> 65b37f6 (super admin chenges)
 
     return userData;
   };
